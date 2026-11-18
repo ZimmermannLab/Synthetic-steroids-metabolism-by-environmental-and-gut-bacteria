@@ -455,10 +455,12 @@ plot <- data_long %>%
   filter(name == "Corticosterone") %>% 
 filter(metabolite %in% c("Corticosterone-parent_347.2217_2.85",
                          "Corticosterone_303.1955_2.8",
-                         "Corticosterone_363.2166_2.93")) %>%
+                         "Corticosterone_363.2166_2.93",
+                         "Corticosterone_305.2111_2.65")) %>%
   mutate(metabolite = factor(metabolite, 
                              levels = c( "Corticosterone-parent_347.2217_2.85",
                                          "Corticosterone_363.2166_2.93",
+                                         "Corticosterone_305.2111_2.65",
                                          "Corticosterone_303.1955_2.8"))) %>%
   filter(time <= 8)
 
@@ -501,8 +503,8 @@ plot %>%
       linewidth = 1.5))
 
 ggsave(filename = paste0(wd_path, "/Plots/1_Corticosterone_SI.pdf"),
-       width = 5,
-       height = 7,
+       width = 6,
+       height = 11,
        units = "in",
        dpi = 300,
        device = cairo_pdf)
