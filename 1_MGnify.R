@@ -21,44 +21,63 @@ scientific_10 <- function(x) {
 # Set paths to working directory
 wd_path <- getwd()
 setwd(wd_path)
-data_path <- paste0(wd_path, "/Input/")
+data_path <- paste0(wd_path, "/MGnify_hmmer/")
+mapping_path <- paste0(wd_path, "/MGnify_mapping/")
 
-#### Extract IDs ----
+#### MGnify HMMER ----
+# Seed each sequence in MGnify hmmer protein search and download resulting tables to data_path   
+# Save MGYP IDs into separate files (manually or using code below) into mapping_path
+# Use thr = 1e-6
+
+##### Extract IDs ----
 thr = 1e-6
 
-id_A0A086P4J8 <- read_csv(paste0(data_path, "A0A086P4J8.csv")) 
-
-id_A0A086P4J8 %>% pull(`Target Name`) %>% write_lines(paste0(data_path, "A0A086P4J8_IDs.txt")) # save all IDs
-
-id_A0A086P4J8 <- id_A0A086P4J8 %>% 
+id_A0A086P4J8 <- read_tsv(paste0(data_path, "A0A086P4J8_MGnify.tsv")) %>% 
   filter(`E-value` <= thr) %>% 
-  pull(`Target Name`)
-  
-id_B0NC66 <- read_csv(paste0(data_path, "B0NC66.csv")) 
+  pull(`Target Name`) %>% 
+  unique() %>% 
+  write_lines(paste0(mapping_path, "A0A086P4J8_IDs.txt")) 
 
-id_B0NC66 %>% pull(`Target Name`) %>% write_lines(paste0(data_path, "B0NC66_IDs.txt"))
-
-id_B0NC66 <- id_B0NC66 %>% 
+id_B0NC66 <- read_tsv(paste0(data_path, "B0NC66_MGnify.tsv")) %>% 
   filter(`E-value` <= thr) %>% 
-  pull(`Target Name`)
-  
+  pull(`Target Name`) %>% 
+  unique() %>% 
+  write_lines(paste0(mapping_path, "B0NC66_IDs.txt")) 
+
+id_A0A086PC51 <- read_tsv(paste0(data_path, "A0A086PC51_MGnify.tsv")) %>% 
+  filter(`E-value` <= thr) %>% 
+  pull(`Target Name`) %>% 
+  unique() %>% 
+  write_lines(paste0(mapping_path, "A0A086PC51_IDs.txt")) 
+
+#### MGnify MAPPING ----
+# Copy mgyp_mapping_2026_07_flat.sh into mapping_path folder and run (terminal/cluster) 
+# to obtain all necessary files
+# Download mgy_biome_counts.tsv from MGnify into mapping_path
+
 #### READ DATA ----
 df_A0A086P4J8 <- read_tsv(
-  paste0(data_path, "A0A086P4J8_biomes.tsv"), 
+  paste0(mapping_path, "A0A086P4J8_biomes.tsv"), 
   col_names = c("MGYP", "count", "biome")) %>% 
   filter(MGYP%in%id_A0A086P4J8) %>% 
   mutate(protein = "A0A086P4J8") # biomes associated with each sequence and respective protein count
 
+df_A0A086PC51 <- read_tsv(
+  paste0(mapping_path, "A0A086PC51_biomes.tsv"),
+  col_names = c("MGYP", "count", "biome")) %>% 
+  filter(MGYP%in%id_A0A086PC51) %>% 
+  mutate(protein = "A0A086PC51")
+
 df_B0NC66 <- read_tsv(
-  paste0(data_path, "B0NC66_biomes.tsv"),
+  paste0(mapping_path, "B0NC66_biomes.tsv"),
   col_names = c("MGYP", "count", "biome")) %>% 
   filter(MGYP%in%id_B0NC66) %>% 
   mutate(protein = "B0NC66")
 
-df_combined_raw <- bind_rows(df_A0A086P4J8, df_B0NC66)
+df_combined_raw <- bind_rows(df_A0A086P4J8, df_A0A086PC51) %>% bind_rows(df_B0NC66)
 
 df_biome_count <- read_tsv(
-  paste0(data_path, "mgy_biome_counts.tsv"),
+  paste0(mapping_path, "mgy_biome_counts.tsv"),
   col_names = c("biome_count", "biome")) # observation counts of each biome
 
 #### MERGE AND UNIFY DATA ----
@@ -294,3 +313,148 @@ ggsave(heatmap,
        width = 10,
        height = 10,
        units = "in")
+
+#### BLAST HITS ----
+# A0A086P4J8
+blast <- read_csv(paste0(wd_path, "/Input/ncbi_SH_blast_results.csv"))
+
+# SeqID
+plot <- ggplot(blast, 
+               aes(x = reorder(subject_id, -percent_identity), 
+                   y = percent_identity, 
+                   fill = percent_identity)) +
+  geom_col(width = 0.8, color = "black", linewidth = 0.3) +
+  scale_fill_viridis_c(
+    option = "D",
+    begin = 0.05,
+    end = 0.9,
+    name = "Identity (%)") +
+  labs(x = "Genome", y = "SeqID to A0A086P4J8 (%)") +
+  theme_minimal(base_size = 14) +
+  theme(
+    axis.title.x = element_text(size = 24, face = "bold", color = "black"),
+    axis.title.y = element_text(size = 24, face = "bold", color = "black"),
+    axis.text.x  = element_blank(),
+    axis.text.y  = element_text(size = 18, color = "black"),
+    legend.title = element_text(size = 18, face = "bold"),
+    legend.text  = element_text(size = 16),
+    panel.border = element_rect(color = "black", fill = NA, linewidth = 1.5),
+    panel.grid.major = element_blank(),
+    panel.grid.minor = element_blank(),
+    axis.ticks = element_blank(),
+    legend.position = "bottom")
+
+plot
+
+ggsave(plot,
+       filename = file.path(wd_path, "Plots", "A0A086P4J8_blast_mapping.pdf"),
+       width = 12,
+       height = 5,
+       units = "in")
+
+# Bit score
+plot <- ggplot(blast, 
+               aes(x = reorder(subject_id, -bit_score), 
+                   y = bit_score, 
+                   fill = bit_score)) +
+  geom_col(width = 0.8, color = "black", linewidth = 0.3) +
+  scale_fill_viridis_c(
+    option = "D",
+    begin = 0.05,
+    end = 0.9,
+    name = "bit_score") +
+  labs(x = "Genome", y = "bit_score") +
+  theme_minimal(base_size = 14) +
+  theme(
+    axis.title.x = element_text(size = 24, face = "bold", color = "black"),
+    axis.title.y = element_text(size = 24, face = "bold", color = "black"),
+    axis.text.x  = element_blank(),
+    axis.text.y  = element_text(size = 18, color = "black"),
+    legend.title = element_text(size = 18, face = "bold"),
+    legend.text  = element_text(size = 16),
+    panel.border = element_rect(color = "black", fill = NA, linewidth = 1.5),
+    panel.grid.major = element_blank(),
+    panel.grid.minor = element_blank(),
+    axis.ticks = element_blank(),
+    legend.position = "bottom")
+
+plot
+
+ggsave(plot,
+       filename = file.path(wd_path, "Plots", "A0A086P4J8_blast_mapping_score.pdf"),
+       width = 12,
+       height = 5,
+       units = "in")
+
+# A0A086PC51
+blast <- read_csv(paste0(wd_path, "/Input/ncbi_SH_blast_results_2.csv"))
+
+# SeqID
+plot <- ggplot(blast, 
+               aes(x = reorder(subject_id, -percent_identity), 
+                   y = percent_identity, 
+                   fill = percent_identity)) +
+  geom_col(width = 0.8, color = "black", linewidth = 0.3) +
+  scale_fill_viridis_c(
+    option = "D",
+    begin = 0.05,
+    end = 0.9,
+    name = "Identity (%)") +
+  labs(x = "Genome", y = "SeqID to A0A086PC51 (%)") +
+  theme_minimal(base_size = 14) +
+  theme(
+    axis.title.x = element_text(size = 24, face = "bold", color = "black"),
+    axis.title.y = element_text(size = 24, face = "bold", color = "black"),
+    axis.text.x  = element_blank(),
+    axis.text.y  = element_text(size = 18, color = "black"),
+    legend.title = element_text(size = 18, face = "bold"),
+    legend.text  = element_text(size = 16),
+    panel.border = element_rect(color = "black", fill = NA, linewidth = 1.5),
+    panel.grid.major = element_blank(),
+    panel.grid.minor = element_blank(),
+    axis.ticks = element_blank(),
+    legend.position = "bottom")
+
+plot
+
+ggsave(plot,
+       filename = file.path(wd_path, "Plots", "A0A086PC51_blast_mapping.pdf"),
+       width = 12,
+       height = 5,
+       units = "in")
+
+# Bit score
+plot <- ggplot(blast, 
+               aes(x = reorder(subject_id, -bit_score), 
+                   y = bit_score, 
+                   fill = bit_score)) +
+  geom_col(width = 0.8, color = "black", linewidth = 0.3) +
+  scale_fill_viridis_c(
+    option = "D",
+    begin = 0.05,
+    end = 0.9,
+    name = "bit_score") +
+  labs(x = "Genome", y = "bit_score") +
+  theme_minimal(base_size = 14) +
+  theme(
+    axis.title.x = element_text(size = 24, face = "bold", color = "black"),
+    axis.title.y = element_text(size = 24, face = "bold", color = "black"),
+    axis.text.x  = element_blank(),
+    axis.text.y  = element_text(size = 18, color = "black"),
+    legend.title = element_text(size = 18, face = "bold"),
+    legend.text  = element_text(size = 16),
+    panel.border = element_rect(color = "black", fill = NA, linewidth = 1.5),
+    panel.grid.major = element_blank(),
+    panel.grid.minor = element_blank(),
+    axis.ticks = element_blank(),
+    legend.position = "bottom")
+
+plot
+
+ggsave(plot,
+       filename = file.path(wd_path, "Plots", "A0A086P4J8_blast_mapping_score.pdf"),
+       width = 12,
+       height = 5,
+       units = "in")
+
+
