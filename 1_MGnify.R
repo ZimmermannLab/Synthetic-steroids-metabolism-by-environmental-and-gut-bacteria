@@ -452,7 +452,7 @@ plot <- ggplot(blast,
 plot
 
 ggsave(plot,
-       filename = file.path(wd_path, "Plots", "A0A086P4J8_blast_mapping_score.pdf"),
+       filename = file.path(wd_path, "Plots", "A0A086PC51_blast_mapping_score.pdf"),
        width = 12,
        height = 5,
        units = "in")
